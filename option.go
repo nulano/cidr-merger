@@ -12,13 +12,14 @@ type OutputType byte
 type ConsoleMode byte
 
 type Option struct {
-	inputFiles    []string
-	outputFiles   []string
-	simpler       func(IRange) IRange
-	emptyPolicy   string
-	outputType    OutputType
-	consoleMode   bool
-	originalOrder bool
+	inputFiles       []string
+	outputFiles      []string
+	simpler          func(IRange) IRange
+	emptyPolicy      string
+	parseErrorPolicy string
+	outputType       OutputType
+	consoleMode      bool
+	originalOrder    bool
 }
 
 const (
@@ -73,6 +74,9 @@ func parseOptions() *Option {
 	emptyPolicy := options.EnumLong("empty-policy", 0,
 		[]string{"ignore", "skip", "error"}, "",
 		"indicate how to process empty input file\n  ignore(default): process as if it is not empty\n  skip: don't create output file\n  error: raise an error and exit")
+	parseErrorPolicy := options.EnumLong("parse-error-policy", 0,
+		[]string{"warn", "ignore", "error"}, "",
+		"indicate how to process parse errors\n  warn(default): write error to stderr and continue\n  ignore: skip the invalid entry and continue\n  error: raise an error and exit")
 	outputFileValue := options.FlagLong(&outputFile, "output", 'o', "output values to <file>, if multiple output files specified, the count should be same as input files, and will be processed respectively", "file").Value()
 	errorEmpty := options.FlagLong(&sharedBool, "error-if-empty", 'e', "same as --empty-policy=error").Value()
 	skipEmpty := options.FlagLong(&sharedBool, "skip-empty", 'k', "same as --empty-policy=skip").Value()
@@ -172,12 +176,13 @@ func parseOptions() *Option {
 	}
 
 	return &Option{
-		inputFiles:    inputFiles,
-		outputFiles:   outputFiles,
-		outputType:    outputType,
-		consoleMode:   consoleMode == ConsoleModeConsole,
-		simpler:       simpler,
-		originalOrder: *originalOrder,
-		emptyPolicy:   *emptyPolicy,
+		inputFiles:       inputFiles,
+		outputFiles:      outputFiles,
+		outputType:       outputType,
+		consoleMode:      consoleMode == ConsoleModeConsole,
+		simpler:          simpler,
+		originalOrder:    *originalOrder,
+		emptyPolicy:      *emptyPolicy,
+		parseErrorPolicy: *parseErrorPolicy,
 	}
 }

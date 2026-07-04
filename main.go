@@ -60,12 +60,20 @@ func parse(text string) (IRange, error) {
 	return nil, &net.ParseError{Type: "ip/CIDR address/range", Text: text}
 }
 
-func read(input *bufio.Scanner) []IRange {
+func read(input *bufio.Scanner, errorPolicy string) []IRange {
 	var arr []IRange
 	for input.Scan() {
 		if text := input.Text(); text != "" {
 			if maybe, err := parse(text); err != nil {
-				fprintln(os.Stderr, err)
+				switch errorPolicy {
+				case "error":
+					panic(err)
+				case "ignore":
+					// skip this entry
+				default:
+					// "warn" or empty (default): print error to stderr
+					fprintln(os.Stderr, err)
+				}
 			} else {
 				arr = append(arr, maybe)
 			}
@@ -77,7 +85,7 @@ func read(input *bufio.Scanner) []IRange {
 	return arr
 }
 
-func readFile(inputFile string) []IRange {
+func readFile(inputFile string, errorPolicy string) []IRange {
 	var input *bufio.Scanner
 	if inputFile == "-" {
 		input = bufio.NewScanner(os.Stdin)
@@ -90,13 +98,13 @@ func readFile(inputFile string) []IRange {
 		input = bufio.NewScanner(in)
 	}
 	input.Split(bufio.ScanWords)
-	return read(input)
+	return read(input, errorPolicy)
 }
 
-func readAll(inputFiles ...string) []IRange {
+func readAll(errorPolicy string, inputFiles ...string) []IRange {
 	var result []IRange
 	for _, inputFile := range inputFiles {
-		result = append(result, readFile(inputFile)...)
+		result = append(result, readFile(inputFile, errorPolicy)...)
 	}
 	return result
 }
@@ -110,6 +118,7 @@ func printAsIpNets(writer io.Writer, r IRange, simpler func(IRange) IRange) {
 func mainConsole(option *Option) {
 	outputType := option.outputType
 	simpler := option.simpler
+	errorPolicy := option.parseErrorPolicy
 	var printer func(writer io.Writer, r IRange)
 	switch outputType {
 	case OutputTypeRange:
@@ -140,7 +149,15 @@ func mainConsole(option *Option) {
 	for input.Scan() {
 		if text := input.Text(); text != "" {
 			if r, err := parse(text); err != nil {
-				fprintln(os.Stderr, err)
+				switch errorPolicy {
+				case "error":
+					panic(err)
+				case "ignore":
+					// skip this entry
+				default:
+					// "warn" or empty (default): print error to stderr
+					fprintln(os.Stderr, err)
+				}
 			} else {
 				printer(os.Stdout, r)
 			}
@@ -149,7 +166,7 @@ func mainConsole(option *Option) {
 }
 
 func process(option *Option, outputFile string, inputFiles ...string) {
-	result := readAll(inputFiles...)
+	result := readAll(option.parseErrorPolicy, inputFiles...)
 	if len(result) == 0 {
 		switch option.emptyPolicy {
 		case "error":
